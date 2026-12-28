@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", "customManagers:githubActionsVersions"],
+  "assignees": ["guzlewski"],
+  "assignAutomerge": true,
+  "postUpdateOptions": ["gomodTidy"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "automerge": true
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the BuildKit image that builds the release images",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["image=(?<depName>moby/buildkit):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "minimumReleaseAge": "3 days",
+      "automerge": true
+    },
+    {
+      "description": "Update Go in go.mod and the builder image together, but patch releases apart from a new minor version",
+      "matchPackageNames": ["go", "docker.io/library/golang"],
+      "groupName": "Go",
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Merge Go's patch releases at once, because Renovate doesn't recognize the security fixes in them",
+      "matchPackageNames": ["go", "docker.io/library/golang"],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Bump the go directive in go.mod, which Renovate otherwise leaves alone as a minimum version",
+      "matchDatasources": ["golang-version"],
+      "rangeStrategy": "bump"
+    }
+  ]
+}
