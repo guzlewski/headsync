@@ -17,9 +17,10 @@ The issuer changes with Authentik's domain, the application's slug, or the provi
 creates a new user for everyone at their next sign-in, and keeps the old ones with their devices and pre-auth keys. Do
 the following:
 
-1. In `compose.yaml`, set [`OIDC_ISSUER`](configuration.md#configuration) to the new issuer and `DRY_RUN` to `'true'`, and run
-   `docker compose up -d headsync`. Then set `oidc.issuer` in Headscale's configuration to the new issuer too, and
-   restart Headscale. Until step 3 is done, users who lose access stay connected.
+1. In `compose.yaml`, set [`OIDC_ISSUER`](configuration.md#configuration) to the new issuer and `DRY_RUN` to `'true'`. If
+   `LOG_LEVEL` is there, set it to `info`, or the changes may not be logged. Run `docker compose up -d headsync`. Then
+   set `oidc.issuer` in Headscale's configuration to the new issuer too, and restart Headscale. Until step 3 is done,
+   users who lose access stay connected.
 2. Sign in to Headscale again as a member of the access group. Until someone does, every sync fails.
 3. Check the [logs](logs.md#logs) for members' devices. An old device stays connected only if its user in
    `headscale users list` has the member's username or email in Authentik. Headscale leaves out usernames that it
@@ -45,9 +46,10 @@ got them since. Authentik can also give a new user the same ID as someone who jo
 headsync then take both for the same person, and the earlier one's devices keep access if no sync has expired them
 before. So do the following, and create no accounts in Authentik until step 4 is done:
 
-1. Before the restore, set `DRY_RUN` to `'true'` in `compose.yaml`. Run `docker compose up -d headsync` to apply it, and
-   then `docker compose stop headsync`. Headscale then keeps the last policy, and nobody loses devices, even if something
-   starts headsync again too early. But until step 4 is done, nobody is cut off either.
+1. Before the restore, set `DRY_RUN` to `'true'` in `compose.yaml`. If `LOG_LEVEL` is there, set it to `info`, or the
+   changes may not be logged. Run `docker compose up -d headsync` to apply it, and then `docker compose stop headsync`.
+   Headscale then keeps the last policy, and nobody loses devices, even if something starts headsync again too early. But
+   until step 4 is done, nobody is cut off either.
 2. Once Authentik is back, repeat what changed since the backup, in the access group, its child groups, and every group
    that headsync syncs: remove everyone who had lost access or a group, and add those who had joined and still have an
    account. Also deactivate the accounts that had been deactivated or deleted.
@@ -107,7 +109,9 @@ until you do the following:
    tagged device that joined with one of the keys.
 7. If one of these commands fails with `received message larger than max`, use Headscale's API with an API key instead:
    `DELETE /api/v1/node/<ID>` or `DELETE /api/v1/user/<USER ID>`.
-8. Wait until headsync logs `msg="sync succeeded"`. Only that sync cuts off everyone who has lost access in the meantime.
+8. Wait until headsync logs `msg="sync succeeded"`, which it only does if
+   [`LOG_LEVEL`](configuration.md#configuration) is `info` or `debug`. Only that sync cuts off everyone who has lost
+   access in the meantime.
    If the syncs still fail with `the list is over 4 MiB`, start again: there can be more than one such user or device.
 
 If the user was an admin, also [clean up by hand](cut-off-users.md#cut-off-users-who-lose-access) what headsync doesn't expire.
@@ -129,7 +133,9 @@ connected** until you do the following:
    default, Headscale keeps it for 15 minutes, and doesn't ask Authentik again when the user confirms it.
 5. Run `headscale nodes list` again, because there can be more of these devices by now. Expire each one with
    `headscale nodes expire --identifier <ID>`, which replaces the date.
-6. Wait until headsync logs `msg="sync succeeded"`. Only that sync cuts off everyone who has lost access in the meantime.
+6. Wait until headsync logs `msg="sync succeeded"`, which it only does if
+   [`LOG_LEVEL`](configuration.md#configuration) is `info` or `debug`. Only that sync cuts off everyone who has lost
+   access in the meantime.
    If the syncs fail with `a node expires in the year 0` again, start again.
 
 If the user was an admin, also [clean up by hand](cut-off-users.md#cut-off-users-who-lose-access) what headsync doesn't expire.

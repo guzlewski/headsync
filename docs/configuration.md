@@ -15,6 +15,7 @@ them.
 | `GROUP_PREFIX` | `headscale-` | Prefix of the Authentik groups to sync, case-sensitive. Can't contain quotes, or start or end with a space. |
 | `SYNC_INTERVAL` | `1m` | Time until the next sync after a successful one, at least `10s`. |
 | `RETRY_INTERVAL` | `30s` | Time until the next sync after a failed one, at least `10s`. |
+| `LOG_LEVEL` | `info` | The lowest level to log: `debug`, `info`, `warn`, or `error`, in lower or upper case. `warn` and `error` hide the changes, also those of a dry run, and `sync succeeded`. For what `debug` adds, see [Logs](logs.md#debug-level). |
 | `DRY_RUN` | `false` | If `true`, logs the changes instead of writing them or expiring devices and pre-auth keys. An empty value is an error, but `DRY_RUN:` without any value counts as not set, see below. |
 
 - Settings are never arguments: with any argument except `healthcheck`, such as `--dry-run`, headsync only prints
@@ -23,7 +24,7 @@ them.
   `DRY_RUN:` or `- DRY_RUN`, Compose takes the value from your shell or `.env` file. If neither has one, the variable
   counts as not set, so headsync runs live.
 - To preview a change while headsync is live, start a dry run in its own container, and stop it with `Ctrl+C`:
-  `docker compose run --rm -e DRY_RUN=true headsync`.
+  `docker compose run --rm -e DRY_RUN=true -e LOG_LEVEL=info headsync`.
 - If the container has `HTTP_PROXY` set, which Docker's `proxies` setting does for every container,
   requests to `http` URLs go through that proxy, and it can read the tokens. To prevent that, list the
   Authentik and Headscale hosts in `NO_PROXY`.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"strconv"
@@ -28,6 +29,7 @@ type config struct {
 	accessGroup    string
 	interval       time.Duration
 	retryInterval  time.Duration
+	logLevel       slog.Level
 	dryRun         bool
 }
 
@@ -59,6 +61,9 @@ func loadConfig(lookupEnv func(string) (string, bool)) (config, error) {
 	if cfg.retryInterval, err = parseInterval(getenv("RETRY_INTERVAL"), defaultRetryInterval); err != nil {
 		errs = append(errs, fmt.Errorf("RETRY_INTERVAL: %w", err))
 	}
+	if cfg.logLevel, err = parseLogLevel(getenv("LOG_LEVEL")); err != nil {
+		errs = append(errs, fmt.Errorf("LOG_LEVEL: %w", err))
+	}
 	// Compose passes DRY_RUN: ${DRY_RUN} as an empty value if the variable isn't set. That must not start a live sync.
 	if dryRun, ok := lookupEnv("DRY_RUN"); ok {
 		if cfg.dryRun, err = strconv.ParseBool(dryRun); err != nil {
@@ -85,6 +90,18 @@ func parseInterval(raw string, fallback time.Duration) (time.Duration, error) {
 		return 0, fmt.Errorf("%q is not a duration of at least %v", raw, minInterval)
 	}
 	return interval, nil
+}
+
+func parseLogLevel(raw string) (slog.Level, error) {
+	if raw == "" {
+		return slog.LevelInfo, nil
+	}
+	var level slog.Level
+	// INFO+1 is a level too, but it would hide the changes.
+	if err := level.UnmarshalText([]byte(raw)); err != nil || strings.ContainsAny(raw, "+-") {
+		return 0, fmt.Errorf("%q is not debug, info, warn, or error", raw)
+	}
+	return level, nil
 }
 
 // parseBaseURL never repeats the value in its errors: a rejected URL may hold credentials.

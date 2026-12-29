@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # The lowest major and minor version of the next release. Raise it in the pull request that needs a new one.
-  SERIES: v1.0
+  SERIES: v1.1
   IMAGE: ghcr.io/${{ github.repository }}
   # renovate: datasource=go depName=golang.org/x/vuln
   GOVULNCHECK_VERSION: v1.11.0

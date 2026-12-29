@@ -40,20 +40,22 @@ func main() {
 		os.Exit(2)
 	}
 
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(log); err != nil {
+	var level slog.LevelVar // info, until the settings are read
+	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: &level}))
+	if err := run(log, &level); err != nil {
 		log.Error(err.Error())
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func run(log *slog.Logger, level *slog.LevelVar) error {
 	cfg, err := loadConfig(os.LookupEnv)
 	if err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
+	level.Set(cfg.logLevel)
 	log.Info("started", "revision", revision, "authentik", cfg.authentikURL, "headscale", cfg.headscaleURL, "oidc_issuer", cfg.issuer,
-		"prefix", cfg.prefix, "access_group", cfg.accessGroup, "interval", cfg.interval, "retry_interval", cfg.retryInterval, "dry_run", cfg.dryRun)
+		"prefix", cfg.prefix, "access_group", cfg.accessGroup, "interval", cfg.interval, "retry_interval", cfg.retryInterval, "log_level", cfg.logLevel, "dry_run", cfg.dryRun)
 
 	s := &syncer{
 		authentik:   authentik.New(cfg.authentikURL, cfg.authentikToken),
@@ -72,12 +74,17 @@ func run(log *slog.Logger) error {
 func loop(ctx context.Context, cfg config, s *syncer, statusFile string) error {
 	lastOK := false
 	for {
+		s.log.Debug("sync started")
 		ok, err := syncAndRecord(ctx, s, statusFile)
 		if err != nil {
 			return err
 		}
-		if ok && !lastOK {
-			s.log.Info("sync succeeded")
+		if ok {
+			log := s.log.Info
+			if lastOK {
+				log = s.log.Debug
+			}
+			log("sync succeeded")
 		}
 		lastOK = ok
 		select {

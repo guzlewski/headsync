@@ -76,14 +76,15 @@ func TestHealthcheckFailsOnAnEmptyStatus(t *testing.T) {
 	}
 }
 
-// runLoop runs one sync per result, and returns when each one started and what was logged.
+// runLoop runs one sync per result, and returns when each one started and what was logged about the syncs themselves.
 func runLoop(t *testing.T, cfg config, results ...error) (starts []time.Duration, logged []string) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		ak := &fakeAuthentik{access: members("alice")}
-		s, logs := newTestSyncer(ak, &fakeHeadscale{policy: `{}`, users: []headscale.User{oidcUser("alice")}})
+		s, _ := newTestSyncer(ak, &fakeHeadscale{policy: `{}`, users: []headscale.User{oidcUser("alice")}})
+		logs := logForDebugging(s)
 		begin := time.Now()
 		ak.onRead = func() {
 			if len(starts) == len(results) {
@@ -100,7 +101,7 @@ func runLoop(t *testing.T, cfg config, results ...error) (starts []time.Duration
 			t.Error(err)
 		}
 
-		logged = regexp.MustCompile(`msg="[^"]*"`).FindAllString(logs.String(), -1)
+		logged = regexp.MustCompile(`level=\w+ msg="sync [^"]*"`).FindAllString(logs.String(), -1)
 	})
 	return starts, logged
 }
@@ -116,12 +117,19 @@ func TestLoopWaitsForTheIntervalOrAfterAFailureTheRetryInterval(t *testing.T) {
 	}
 }
 
-func TestLoopLogsTheFirstSuccessAndEachRecovery(t *testing.T) {
+func TestLoopLogsStartsAndRoutineSuccessesForDebugging(t *testing.T) {
 	failure := errors.New("502 Bad Gateway")
 
 	_, got := runLoop(t, config{interval: time.Hour, retryInterval: time.Minute}, nil, nil, failure, failure, nil, nil)
 
-	want := []string{`msg="sync succeeded"`, `msg="sync failed"`, `msg="sync failed"`, `msg="sync succeeded"`}
+	want := []string{
+		`level=DEBUG msg="sync started"`, `level=INFO msg="sync succeeded"`,
+		`level=DEBUG msg="sync started"`, `level=DEBUG msg="sync succeeded"`,
+		`level=DEBUG msg="sync started"`, `level=ERROR msg="sync failed"`,
+		`level=DEBUG msg="sync started"`, `level=ERROR msg="sync failed"`,
+		`level=DEBUG msg="sync started"`, `level=INFO msg="sync succeeded"`,
+		`level=DEBUG msg="sync started"`, `level=DEBUG msg="sync succeeded"`,
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("logged %q, want %q", got, want)
 	}

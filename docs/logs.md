@@ -3,6 +3,9 @@
 When it starts, headsync logs `msg=started` with its settings, except the secrets. `revision` is the commit that the image
 was built from. If settings are missing or invalid, it logs `invalid configuration` with each of them, and exits.
 
+If you set [`LOG_LEVEL`](configuration.md#configuration) to `warn` or `error`, the lines with `level=INFO` are missing:
+`started`, `sync succeeded`, and every change, also in dry-run mode.
+
 headsync logs each change after it's written, or instead of writing it in dry-run mode, with
 one line per changed group. A list with more than one member is quoted:
 
@@ -13,7 +16,7 @@ time=2026-12-18T10:00:00.000Z level=INFO msg="group changed" group=group:server 
 
 Logs name users as the policy's comments do: a removed user by the comment after their provider ID. Emails and usernames
 that you wrote yourself are logged as they are, without your comments. Rewrites that change no members, such as updated
-comments or formatting, aren't logged.
+comments or formatting, are only logged at [debug level](#debug-level).
 
 It also logs each device and pre-auth key that it expires. Logs call devices nodes, as Headscale does,
 and name a pre-auth key by its ID, as `headscale preauthkeys list` shows it:
@@ -41,7 +44,8 @@ headsync forgets these devices when it restarts. If that happens before it has l
 still has no access, expire it by hand with `headscale nodes expire --identifier <ID>`. The error has the ID, here `2`.
 
 The first successful sync, and the first one after a failure, logs `msg="sync succeeded"`. Other successful
-syncs log only changes and new warnings. Each warning is logged once, and again after a restart.
+syncs log only changes and new warnings. Each warning is logged once, and again after a restart, or if its cause comes
+back after a successful sync without it.
 
 Until someone signs in to Headscale through OIDC, a warning says that `OIDC_ISSUER` can't be checked.
 Skipped groups and members are logged as follows:
@@ -99,6 +103,21 @@ sync goes on with those that this one had no time to try:
 
 ```text
 time=2026-12-18T10:00:00.000Z level=ERROR msg="sync failed" err="nodes to expire: 1 of 2 failed, 0 weren't tried"
+```
+
+## Debug level
+
+With [`LOG_LEVEL=debug`](configuration.md#configuration), headsync also logs:
+
+- the start of each sync, and each success
+- each repeated warning, at every sync and sometimes more than once in a sync, for example for each device of the same user
+- each rewrite of the policy that changes no members
+
+```text
+time=2026-12-18T10:00:00.000Z level=DEBUG msg="sync started"
+time=2026-12-18T10:00:00.000Z level=DEBUG msg="skipping Authentik group member: not in the access group" group=headscale-ops member=bob@example.com
+time=2026-12-18T10:00:00.000Z level=DEBUG msg="policy rewritten, no members changed" dry_run=false
+time=2026-12-18T10:00:00.000Z level=DEBUG msg="sync succeeded"
 ```
 
 ## Health check

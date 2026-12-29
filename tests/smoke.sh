@@ -188,7 +188,7 @@ pass "wrong issuer: no node or key expired"
 pass "wrong issuer: policy not written"
 docker rm -f "$NAME-wrong-issuer" >/dev/null
 
-start "$NAME-live" authentik-token headscale-key
+start "$NAME-live" authentik-token headscale-key -e LOG_LEVEL=debug
 wait_until_healthy "$NAME-live" "live: synced"
 [ "$(writes)" = 1 ] || fail "live: policy written $(writes) times, want 1"
 expected='// Managed by hand, except for the groups
@@ -209,6 +209,7 @@ expected='// Managed by hand, except for the groups
 }'
 [ "$(cat "$WORKDIR/policy")" = "$expected" ] || fail "live: policy:"$'\n'"$(cat "$WORKDIR/policy")"
 pass "live: groups rewritten, policy formatted, comment kept"
+expect_log "$NAME-live" 'level=DEBUG msg="sync started"'
 expect_log "$NAME-live" 'msg="group changed" group=group:ops from=[] to=[carol@example.com]'
 expect_log "$NAME-live" 'msg="skipping Authentik group member: not in the access group" group=headscale-dev member=bob@example.com'
 expect_log "$NAME-live" 'msg="skipping Authentik group member: not in the access group" group=headscale-ops member=frank@example.com'
@@ -227,13 +228,16 @@ docker stop -t 5 "$NAME-live" >/dev/null
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$NAME-live")" = 143 ] || fail "live: did not stop on SIGTERM"
 pass "live: stops on SIGTERM"
 
-start "$NAME-again" authentik-token headscale-key
+start "$NAME-again" authentik-token headscale-key -e LOG_LEVEL=warn
 wait_until_healthy "$NAME-again" "again: synced"
 [ "$(writes)" = 1 ] || fail "again: unchanged policy written again"
 pass "again: unchanged policy not written"
 [ "$(expired)" = 2 ] || fail "again: expired nodes $(expired), want no new ones"
 [ "$(expired_keys)" = 1,3 ] || fail "again: expired keys $(expired_keys), want no new ones"
 pass "again: expired node and keys not expired again"
+expect_log "$NAME-again" 'level=WARN msg="skipping Authentik group member: not in the access group"'
+if has_log "$NAME-again" level=INFO; then fail "again: LOG_LEVEL=warn, but the log has level=INFO"; fi
+pass "again: LOG_LEVEL=warn hides level=INFO"
 docker rm -f "$NAME-again" >/dev/null
 
 # With no old status, the health check can't go by one, so headsync must not end.
