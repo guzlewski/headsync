@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"maps"
 	"net/url"
 	"reflect"
@@ -49,6 +50,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		accessGroup:    "headscale",
 		interval:       time.Minute,
 		retryInterval:  30 * time.Second,
+		logLevel:       slog.LevelInfo,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("config %+v\nwant %+v", cfg, want)
@@ -64,6 +66,7 @@ func TestLoadConfigFromTheEnvironment(t *testing.T) {
 		"ACCESS_GROUP":   "vpn",
 		"SYNC_INTERVAL":  "10m",
 		"RETRY_INTERVAL": "2m",
+		"LOG_LEVEL":      "debug",
 		"DRY_RUN":        "1",
 	}))
 	if err != nil {
@@ -80,6 +83,7 @@ func TestLoadConfigFromTheEnvironment(t *testing.T) {
 		accessGroup:    "vpn",
 		interval:       10 * time.Minute,
 		retryInterval:  2 * time.Minute,
+		logLevel:       slog.LevelDebug,
 		dryRun:         true,
 	}
 	if !reflect.DeepEqual(cfg, want) {
@@ -88,9 +92,9 @@ func TestLoadConfigFromTheEnvironment(t *testing.T) {
 }
 
 func TestLoadConfigTreatsOtherEmptyValuesAsNotSet(t *testing.T) {
-	cfg, err := loadConfig(testEnv(t, map[string]string{"GROUP_PREFIX": "", "SYNC_INTERVAL": "", "RETRY_INTERVAL": ""}))
+	cfg, err := loadConfig(testEnv(t, map[string]string{"GROUP_PREFIX": "", "SYNC_INTERVAL": "", "RETRY_INTERVAL": "", "LOG_LEVEL": ""}))
 
-	if err != nil || cfg.prefix != "headscale-" || cfg.interval != defaultInterval || cfg.retryInterval != defaultRetryInterval {
+	if err != nil || cfg.prefix != "headscale-" || cfg.interval != defaultInterval || cfg.retryInterval != defaultRetryInterval || cfg.logLevel != slog.LevelInfo {
 		t.Errorf("config %+v, error %v; want the defaults", cfg, err)
 	}
 }
@@ -126,6 +130,13 @@ func TestLoadConfigValidatesValues(t *testing.T) {
 		{"SYNC_INTERVAL", "10s", ""},
 		{"RETRY_INTERVAL", "9s", `RETRY_INTERVAL: "9s" is not a duration of at least 10s`},
 		{"RETRY_INTERVAL", "10s", ""},
+		{"LOG_LEVEL", "WARN", ""},
+		{"LOG_LEVEL", "error", ""},
+		{"LOG_LEVEL", "trace", `LOG_LEVEL: "trace" is not debug, info, warn, or error`},
+		{"LOG_LEVEL", " info", `LOG_LEVEL: " info" is not debug, info, warn, or error`},
+		{"LOG_LEVEL", "INFO+1", `LOG_LEVEL: "INFO+1" is not debug, info, warn, or error`}, // would hide the changes
+		{"LOG_LEVEL", "error-1", `LOG_LEVEL: "error-1" is not debug, info, warn, or error`},
+		{"LOG_LEVEL", "ERROR+1", `LOG_LEVEL: "ERROR+1" is not debug, info, warn, or error`},
 		{"DRY_RUN", "yes", `DRY_RUN: "yes" is not a boolean`},
 		{"DRY_RUN", "", `DRY_RUN: "" is not a boolean`},
 		{"OIDC_ISSUER", "", "OIDC_ISSUER: is required"},

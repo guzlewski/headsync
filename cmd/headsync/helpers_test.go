@@ -187,6 +187,13 @@ func newTestSyncer(ak *fakeAuthentik, hs *fakeHeadscale) (*syncer, *bytes.Buffer
 	}, &logs
 }
 
+// logForDebugging makes s log at every level, to a new buffer.
+func logForDebugging(s *syncer) *bytes.Buffer {
+	var logs bytes.Buffer
+	s.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	return &logs
+}
+
 func mustSync(t *testing.T, s *syncer) {
 	t.Helper()
 	if err := s.sync(t.Context()); err != nil {

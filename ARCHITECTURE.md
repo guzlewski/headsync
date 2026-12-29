@@ -239,8 +239,9 @@ These are decisions. Reopen one only if the expected load or a new fact breaks i
   doesn't need, so it keeps only one such text at a time in memory.
 - **Many users together can still stop every sync.** With 32 MiB of text each, 20 to 30 users in one of the groups that
   headsync reads got an Authentik with 2 GiB of memory killed. Only Authentik could limit what users store.
-- **A warning is logged once per process,** even if its cause goes away and comes back. Otherwise a skipped group
-  would log a line at every sync.
+- **A repeated warning is only logged at debug level,** until a successful sync no longer has it. Otherwise a skipped
+  group would log a line at every sync. A failed sync may not have got to all warnings, so none is forgotten then, and
+  they can add up until a sync succeeds.
 - **There's no signal handling.** Expiring twice does no harm, and the policy is written in a single request, so
   the next sync completes one that was cut short. The log can miss the one change that was being made.
 - **There's no check for a stuck process.** Syncs run one after another, and every request and every sync has a time

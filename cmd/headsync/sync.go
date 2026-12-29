@@ -45,7 +45,8 @@ type syncer struct {
 	accessGroup string
 	dryRun      bool
 	log         *slog.Logger
-	warned      map[string]bool // the warnings logged so far
+	warned      map[string]bool // the warnings to log only for debugging, because they were logged before
+	warnings    map[string]bool // those of the current sync
 	lastKey     uint64          // the last key that a sync tried to expire
 	lastNode    uint64          // the same for nodes
 	failedNodes map[uint64]bool // the nodes whose last request to expire them failed
@@ -55,6 +56,7 @@ type syncer struct {
 // groups, would both cut off everybody and empty every group, so neither job runs then. Otherwise they
 // run independently: cutting off access mustn't depend on the policy.
 func (s *syncer) sync(ctx context.Context) error {
+	s.warnings = map[string]bool{}
 	snap, err := s.read(ctx)
 	if err != nil {
 		return fmt.Errorf("refusing to sync: %w", err)
@@ -62,7 +64,11 @@ func (s *syncer) sync(ctx context.Context) error {
 	if err := s.checkTrust(snap); err != nil {
 		return fmt.Errorf("refusing to sync: %w", err)
 	}
-	return errors.Join(s.cutOff(ctx, snap), s.syncGroups(ctx, snap))
+	if err := errors.Join(s.cutOff(ctx, snap), s.syncGroups(ctx, snap)); err != nil {
+		return err
+	}
+	s.warned = s.warnings // not after a failure, because that sync may not have got to all of them
+	return nil
 }
 
 // syncGroups reads the policy last, right before writing it: Headscale cannot reject a write based
@@ -98,6 +104,9 @@ func (s *syncer) syncGroups(ctx context.Context, snap snapshot) error {
 	for _, change := range changes {
 		s.logChange("group changed", "group", change.Group, "from", change.From, "to", change.To)
 	}
+	if updated != current && len(changes) == 0 {
+		s.log.Debug("policy rewritten, no members changed", "dry_run", s.dryRun)
+	}
 	return nil
 }
 
@@ -108,13 +117,15 @@ func (s *syncer) logChange(msg string, attrs ...any) {
 	s.log.Info(msg, attrs...)
 }
 
-// warn logs each warning once, not at every sync.
+// warn logs a repeated warning only for debugging, until a successful sync no longer has it.
 func (s *syncer) warn(msg string, attrs ...any) {
 	key := fmt.Sprintf("%q %#v", msg, attrs) // not %q for attrs: it makes high numbers the same
-	if !s.warned[key] {
-		s.warned[key] = true
-		s.log.Warn(msg, attrs...)
+	log := s.log.Warn
+	if s.warned[key] {
+		log = s.log.Debug
 	}
+	s.warned[key], s.warnings[key] = true, true
+	log(msg, attrs...)
 }
 
 // policyGroups lists members by provider ID, which Headscale matches before emails and names. Only
