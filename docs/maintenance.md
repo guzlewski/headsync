@@ -186,6 +186,8 @@ The commands in these docs also change. Those that delete ask first, unless you 
 
 The image is published for `linux/amd64` and `linux/arm64` with the following tags:
 
+- `ghcr.io/guzlewski/headsync:1`: the latest release with the major version 1. The [setup](setup.md#start-the-container)
+  uses this one.
 - `ghcr.io/guzlewski/headsync:latest`: the latest release.
 - `ghcr.io/guzlewski/headsync:VERSION`: a specific release, for example `1.0.0`.
 - `ghcr.io/guzlewski/headsync:sha-COMMIT`: the release built from a specific commit, for example
@@ -205,6 +207,7 @@ To update, run the following command:
 docker compose pull headsync && docker compose up -d headsync
 ```
 
-`latest` includes dependency updates and security fixes that are released automatically, without a manual
+`1` and `latest` include dependency updates and security fixes that are released automatically, without a manual
 approval. To stay on one release, use its version as the tag. When a release needs a change to your setup, the
-first number of its version goes up.
+first number of its version goes up. `latest` then installs it anyway, but `1` stays on the last release before it and
+gets no more updates, so change the tag once you've changed your setup.
