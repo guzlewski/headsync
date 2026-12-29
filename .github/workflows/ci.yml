@@ -70,6 +70,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           outputs: type=oci,dest=image.tar
+          tags: ${{ env.IMAGE }}:latest # only names the image in the archive
           provenance: mode=max
           build-args: REVISION=${{ github.sha }}
           labels: |
@@ -90,8 +91,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: amd64, runner: ubuntu-latest }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: amd64, runner: ubuntu-26.04 }
+          - { arch: arm64, runner: ubuntu-26.04-arm }
     name: smoke (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -105,10 +106,7 @@ jobs:
           # By ID, because any job can replace an artifact under its name. An empty ID would download whatever there is.
           artifact-ids: ${{ needs.build.outputs.image || 'missing' }}
 
-      - name: Load the image for this runner's platform
-        run: |
-          skopeo copy oci-archive:image.tar "docker-archive:platform.tar:$IMAGE:latest"
-          docker load --input platform.tar
+      - run: docker load --input image.tar
 
       - run: tests/smoke.sh "$IMAGE:latest" "$GITHUB_SHA"
 
