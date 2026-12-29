@@ -185,7 +185,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          for tag in "${VERSION#v}" "sha-${GITHUB_SHA::7}" latest; do
+          version=${VERSION#v}
+          for tag in "$version" "sha-${GITHUB_SHA::7}" "${version%%.*}" latest; do
             skopeo copy --all --preserve-digests oci-archive:image.tar "docker://$IMAGE:$tag"
           done
           gh release create "$VERSION" --target "$GITHUB_SHA" --generate-notes

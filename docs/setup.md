@@ -128,7 +128,7 @@ example from before you set up OIDC, those stay connected when they lose access.
    ```yaml
    services:
      headsync:
-       image: ghcr.io/guzlewski/headsync:latest
+       image: ghcr.io/guzlewski/headsync:1
        container_name: headsync
        restart: unless-stopped
        read_only: true
@@ -154,7 +154,15 @@ example from before you set up OIDC, those stay connected when they lose access.
 2. Replace the example values in the service:
 
    - `NETWORK`: the network that reaches Authentik and Headscale. With `http` URLs, the tokens cross it
-     unencrypted, so keep containers that you don't trust off it.
+     unencrypted, so keep containers that you don't trust off it. If this `compose.yaml` doesn't define the network,
+     because another one creates it, also add it at the top level, with its name from `docker network ls`:
+
+     ```yaml
+     networks:
+       NETWORK:
+         external: true
+     ```
+
    - `AUTHENTIK_URL` and `HEADSCALE_URL`: their addresses on that network.
    - `OIDC_ISSUER`: the `oidc.issuer` in Headscale's configuration.
    - `ACCESS_GROUP`: the name of the access group.

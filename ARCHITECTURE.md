@@ -285,8 +285,9 @@ These are decisions. Reopen one only if the expected load or a new fact breaks i
   published, or has no `latest` although there's a tag, the job fails and releases nothing.
 - `SERIES` in `ci.yml` is the lowest major and minor version of the next release. A pull request with a breaking
   change raises the major version, and one with a new feature the minor version. A change is breaking if operators
-  must change their setup for it. Check at the merge that `SERIES` is above the latest release's major and minor
-  version. Otherwise the change is released as a patch. Raising it alone releases nothing.
+  must change their setup for it. It also needs the new major version as the image tag in `docs/`. Check at the merge
+  that `SERIES` is above the latest release's major and minor version. Otherwise the change is released as a patch.
+  Raising it alone releases nothing.
 - The untagged versions in the registry belong to tagged images: they're the platforms and the provenance. Don't
   delete them.
 
