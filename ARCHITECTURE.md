@@ -263,7 +263,7 @@ These are decisions. Reopen one only if the expected load or a new fact breaks i
   in `helpers_test.go`. The fake Authentik server lists two groups per page, to test paging, and sends the members'
   details only when asked to, as Authentik does.
 - CI runs the commands in the README's [Development](README.md#development) section, and also `go mod tidy -diff`
-  and `govulncheck`.
+  and `govulncheck`. The run's summary shows the unit tests' coverage. It's only for information: no minimum is enforced.
 - With Podman, build with `podman build --format docker`, because its default format drops the `HEALTHCHECK`, and
   put a `docker` wrapper that runs `podman` on the `PATH`. Without Go, use the images
   `golang:<version from go.mod>` and `golangci/golangci-lint:<version from ci.yml>-alpine`.

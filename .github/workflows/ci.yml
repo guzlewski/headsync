@@ -32,7 +32,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -race ./...
+      - run: go test -race -coverprofile="$RUNNER_TEMP/cover.out" ./...
+      - name: Report the coverage
+        run: |
+          go tool cover -func="$RUNNER_TEMP/cover.out" > "$RUNNER_TEMP/coverage.txt"
+          echo "Coverage: $(awk '/^total:/ {print $3}' "$RUNNER_TEMP/coverage.txt")" | tee -a "$GITHUB_STEP_SUMMARY"
 
   lint:
     runs-on: ubuntu-latest
